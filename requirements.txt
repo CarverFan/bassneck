@@ -1,0 +1,4 @@
+# Bass Neck has no third-party dependencies — server.py only uses the Python
+# standard library (http.server, socketserver, os). This file is intentionally
+# empty; it exists so PaaS platforms that auto-detect Python apps (Render,
+# Heroku, etc.) recognize this as a Python project.
