@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bass Neck</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h1>Bass Neck</h1>
+  </div>
+
+  <div class="control-panel">
+    <div class="control-group">
+      <h3>Neck</h3>
+      <div class="control-row">
+        <label for="control-strings">Strings</label>
+        <select id="control-strings">
+          <option value="4">4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label for="control-tuning">Tuning</label>
+        <select id="control-tuning"></select>
+      </div>
+      <div class="control-row">
+        <label for="control-material">Wood</label>
+        <select id="control-material">
+          <option value="rosewood">Rosewood</option>
+          <option value="maple">Maple</option>
+          <option value="ebony">Ebony</option>
+        </select>
+      </div>
+      <div class="control-row">
+        <label>View</label>
+        <div class="toggle-group" id="control-orientation">
+          <button type="button" class="toggle-btn active" data-orientation="left">Player</button>
+          <button type="button" class="toggle-btn" data-orientation="right">Tutor</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <h3>Scale</h3>
+      <div class="control-row">
+        <label for="control-key">Key</label>
+        <select id="control-key"></select>
+      </div>
+      <div class="control-row">
+        <label for="control-mode">Mode</label>
+        <select id="control-mode"></select>
+      </div>
+      <div class="control-row">
+        <label>Steps</label>
+        <div class="toggle-group" id="control-position-step">
+          <button type="button" class="toggle-btn active" data-step="1">1 fret</button>
+          <button type="button" class="toggle-btn" data-step="4">4 frets</button>
+        </div>
+      </div>
+      <div class="control-row control-row-buttons">
+        <button type="button" class="btn-secondary btn-small" id="btn-prev-mode">&larr; Mode</button>
+        <button type="button" class="btn-secondary btn-small" id="btn-next-mode">Mode &rarr;</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <h3>Playback</h3>
+      <div class="control-row control-row-buttons">
+        <button type="button" class="btn-secondary btn-small" id="btn-prev-note">&larr; Note</button>
+        <button type="button" class="btn-primary btn-small" id="btn-play-pause">Play</button>
+        <button type="button" class="btn-secondary btn-small" id="btn-next-note">Note &rarr;</button>
+      </div>
+      <div class="control-row">
+        <label for="control-speed">Speed</label>
+        <input type="range" id="control-speed" min="1" max="8" step="0.5" value="3">
+        <span class="speed-value" id="speed-value">3.0 / s</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-heading" id="status-heading">E Ionian</div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-dot legend-dot-root"></span>Root</span>
+      <span class="legend-item"><span class="legend-dot legend-dot-mode"></span>Scale note</span>
+    </div>
+  </div>
+
+  <div class="neck-stage">
+    <svg id="neck-svg" viewBox="0 0 1200 300"></svg>
+  </div>
+
+  <script src="music-theory.js"></script>
+  <script src="fretboard.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
