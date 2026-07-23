@@ -23,6 +23,19 @@ const MODE_COMMON_NAMES = {
   Locrian:    'Locrian',
 };
 
+// A second, independent pattern list alongside MODES — selectable via the Modes/Scales
+// toggle in the UI (state.patternType). Major Scale/Natural Minor duplicate Ionian/Aeolian's
+// interval content on purpose: browsing "Scales" is a separate, pentatonic/blues-inclusive
+// list from browsing "Modes", not a merge of the two.
+const SCALES = {
+  'Major Scale':      [0, 2, 4, 5, 7, 9, 11],
+  'Minor Pentatonic':  [0, 3, 5, 7, 10],
+  'Major Pentatonic':  [0, 2, 4, 7, 9],
+  'Natural Minor':     [0, 2, 3, 5, 7, 8, 10],
+  'Blues Scale':       [0, 3, 5, 6, 7, 10],
+};
+const SCALE_ORDER = Object.keys(SCALES);
+
 const FRET_COUNT = 20;
 
 // Arrays are low-to-high string order (index 0 = lowest/thickest string).
@@ -67,6 +80,24 @@ function openStringMidiArray(tuningNoteNames) {
   return tuningNoteNames.map(noteNameToMidi);
 }
 
+// Picks whichever 3rd (3 or 4 semitones) and 5th (6, 7, or 8 semitones) actually appear
+// in a mode/scale's interval set, so the drone chord's quality matches that pattern's
+// real color — e.g. Ionian/Major Scale yields a major triad, Aeolian/Natural Minor a
+// minor triad, Locrian a diminished triad — rather than always forcing a major chord.
+// The perfect 5th wins if the set has both it and a b5/#5 (e.g. Blues Scale has both 6
+// and 7): the b5 there is a passing "blue" note, not the chord's harmonic 5th.
+function getTriadIntervals(intervals) {
+  const third = intervals.find(iv => iv === 3 || iv === 4) ?? 4;
+  const fifth = intervals.includes(7) ? 7 : (intervals.find(iv => iv === 6 || iv === 8) ?? 7);
+  return [0, third, fifth];
+}
+
+// MIDI notes for the drone: a root/3rd/5th triad built on rootNote at baseOctave.
+function getDroneMidiNotes(rootNote, intervals, baseOctave = 2) {
+  const rootMidi = noteNameToMidi(`${rootNote}${baseOctave}`);
+  return getTriadIntervals(intervals).map(iv => rootMidi + iv);
+}
+
 function buildFretboardPositions(openMidiArray, fretCount) {
   return openMidiArray.map((openMidi, stringIndex) => {
     const frets = [];
@@ -78,19 +109,34 @@ function buildFretboardPositions(openMidiArray, fretCount) {
   });
 }
 
-function getModePitchClasses(rootNote, modeName) {
+function getPitchClasses(rootNote, intervals) {
   const rootIndex = NOTE_NAMES.indexOf(rootNote);
-  return new Set(MODES[modeName].map(interval => (rootIndex + interval) % 12));
+  return new Set(intervals.map(interval => (rootIndex + interval) % 12));
 }
 
-function computeModeOverlay(positions, rootNote, modeName) {
+// octaveLimit (falsy = no limit, or 1/2) restricts inMode/isRoot to the first N octaves
+// above the lowest occurrence of the root on the neck — e.g. "1 octave" starts at the
+// lowest fretted/open root and stops an octave above it, not just the low string's root.
+function computeOverlay(positions, rootNote, intervals, octaveLimit) {
   const rootIndex = NOTE_NAMES.indexOf(rootNote);
-  const pitchClasses = getModePitchClasses(rootNote, modeName);
+  const pitchClasses = getPitchClasses(rootNote, intervals);
+  let rangeStart = -Infinity;
+  let rangeEnd = Infinity;
+  if (octaveLimit) {
+    const rootMidis = positions.flat()
+      .filter(pos => pos.pitchClass === rootIndex)
+      .map(pos => pos.midi);
+    rangeStart = Math.min(...rootMidis);
+    rangeEnd = rangeStart + octaveLimit * 12;
+  }
   return positions.map(stringFrets =>
-    stringFrets.map(pos => ({
-      inMode: pitchClasses.has(pos.pitchClass),
-      isRoot: pos.pitchClass === rootIndex,
-    }))
+    stringFrets.map(pos => {
+      const inRange = pos.midi >= rangeStart && pos.midi <= rangeEnd;
+      return {
+        inMode: inRange && pitchClasses.has(pos.pitchClass),
+        isRoot: inRange && pos.pitchClass === rootIndex,
+      };
+    })
   );
 }
 

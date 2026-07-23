@@ -4,8 +4,13 @@ const state = {
   tuningKey: 'Standard (E-A-D-G)',
   orientation: 'left',
   rootNote: 'E',
+  patternType: 'modes',
   modeIndex: 0,
+  scaleIndex: 0,
+  octaveLimit: 0,
   positionStep: 1,
+  loopPattern: false,
+  droneOn: false,
   speed: 3,
   isPlaying: false,
   hasActiveNote: false,
@@ -22,8 +27,13 @@ const elTuning = document.getElementById('control-tuning');
 const elMaterial = document.getElementById('control-material');
 const orientationBtns = document.querySelectorAll('#control-orientation .toggle-btn');
 const elKey = document.getElementById('control-key');
+const patternTypeBtns = document.querySelectorAll('#control-pattern-type .toggle-btn');
 const elMode = document.getElementById('control-mode');
+const elModeLabel = document.getElementById('control-mode-label');
+const octaveRangeBtns = document.querySelectorAll('#control-octave-range .toggle-btn');
 const positionStepBtns = document.querySelectorAll('#control-position-step .toggle-btn');
+const loopModeBtns = document.querySelectorAll('#control-loop-mode .toggle-btn');
+const droneBtns = document.querySelectorAll('#control-drone .toggle-btn');
 const btnPrevMode = document.getElementById('btn-prev-mode');
 const btnNextMode = document.getElementById('btn-next-mode');
 const btnPrevNote = document.getElementById('btn-prev-note');
@@ -38,9 +48,37 @@ function populateKeySelect() {
   elKey.value = state.rootNote;
 }
 
-function populateModeSelect() {
-  elMode.innerHTML = MODE_ORDER.map((m, i) => `<option value="${i}">${m}</option>`).join('');
-  elMode.value = state.modeIndex;
+// Modes and Scales are two independent, switchable pattern lists sharing one dropdown —
+// these helpers keep the rest of the app agnostic to which list is currently active.
+function currentPatternList() {
+  return state.patternType === 'modes' ? MODE_ORDER : SCALE_ORDER;
+}
+
+function currentPatternIndex() {
+  return state.patternType === 'modes' ? state.modeIndex : state.scaleIndex;
+}
+
+function setPatternIndex(i) {
+  if (state.patternType === 'modes') state.modeIndex = i;
+  else state.scaleIndex = i;
+}
+
+function currentPatternName() {
+  return currentPatternList()[currentPatternIndex()];
+}
+
+function currentIntervals() {
+  return state.patternType === 'modes' ? MODES[currentPatternName()] : SCALES[currentPatternName()];
+}
+
+function populatePatternSelect() {
+  const list = currentPatternList();
+  elMode.innerHTML = list.map((name, i) => `<option value="${i}">${name}</option>`).join('');
+  elMode.value = currentPatternIndex();
+  const label = state.patternType === 'modes' ? 'Mode' : 'Scale';
+  elModeLabel.textContent = label;
+  btnPrevMode.innerHTML = `&larr; ${label}`;
+  btnNextMode.innerHTML = `${label} &rarr;`;
 }
 
 function populateTuningSelect() {
@@ -55,15 +93,32 @@ function populateTuningSelect() {
 function recomputeTheory() {
   const openMidi = openStringMidiArray(TUNINGS[state.strings][state.tuningKey]);
   state.positions = buildFretboardPositions(openMidi, FRET_COUNT);
-  state.overlay = computeModeOverlay(state.positions, state.rootNote, MODE_ORDER[state.modeIndex]);
+  state.overlay = computeOverlay(state.positions, state.rootNote, currentIntervals(), state.octaveLimit);
   state.sequence = buildModeSequence(state.positions, state.overlay, state.positionStep);
   state.seqIndex = 0;
   state.hasActiveNote = false;
 }
 
 function updateStatusHeading() {
-  const modeName = MODE_ORDER[state.modeIndex];
-  statusHeading.textContent = `${state.rootNote} ${modeName} (${MODE_COMMON_NAMES[modeName]})`;
+  const patternName = currentPatternName();
+  const commonName = state.patternType === 'modes' ? ` (${MODE_COMMON_NAMES[patternName]})` : '';
+  const rangeSuffix = state.octaveLimit ? ` · ${state.octaveLimit} octave${state.octaveLimit > 1 ? 's' : ''}` : '';
+  statusHeading.textContent = `${state.rootNote} ${patternName}${commonName}${rangeSuffix}`;
+}
+
+// Keeps the drone chord (if on) matching the current key/mode-or-scale — starts it fresh
+// the first time it's switched on, re-tunes it in place on every subsequent theory change.
+function syncDrone() {
+  if (!state.droneOn) {
+    stopDrone();
+    return;
+  }
+  const midiNotes = getDroneMidiNotes(state.rootNote, currentIntervals());
+  if (isDroneOn()) {
+    updateDrone(midiNotes);
+  } else {
+    startDrone(midiNotes);
+  }
 }
 
 function onStructuralChange() {
@@ -78,6 +133,7 @@ function onTheoryChange() {
   recomputeTheory();
   updateOverlay(svgEl, state);
   updateStatusHeading();
+  syncDrone();
   if (state.isPlaying) restartSequencer();
 }
 
@@ -104,8 +160,26 @@ elKey.addEventListener('change', () => {
 });
 
 elMode.addEventListener('change', () => {
-  state.modeIndex = Number(elMode.value);
+  setPatternIndex(Number(elMode.value));
   onTheoryChange();
+});
+
+patternTypeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (state.patternType === btn.dataset.type) return;
+    state.patternType = btn.dataset.type;
+    patternTypeBtns.forEach(b => b.classList.toggle('active', b === btn));
+    populatePatternSelect();
+    onTheoryChange();
+  });
+});
+
+octaveRangeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.octaveLimit = Number(btn.dataset.octaves);
+    octaveRangeBtns.forEach(b => b.classList.toggle('active', b === btn));
+    onTheoryChange();
+  });
 });
 
 orientationBtns.forEach(btn => {
@@ -124,15 +198,34 @@ positionStepBtns.forEach(btn => {
   });
 });
 
+loopModeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.loopPattern = btn.dataset.loop === 'loop';
+    loopModeBtns.forEach(b => b.classList.toggle('active', b === btn));
+  });
+});
+
+droneBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.droneOn = btn.dataset.drone === 'on';
+    droneBtns.forEach(b => b.classList.toggle('active', b === btn));
+    syncDrone(); // click is itself the user gesture that unlocks audio playback
+  });
+});
+
 btnPrevMode.addEventListener('click', () => {
-  state.modeIndex = (state.modeIndex - 1 + MODE_ORDER.length) % MODE_ORDER.length;
-  elMode.value = state.modeIndex;
+  const list = currentPatternList();
+  const idx = (currentPatternIndex() - 1 + list.length) % list.length;
+  setPatternIndex(idx);
+  elMode.value = idx;
   onTheoryChange();
 });
 
 btnNextMode.addEventListener('click', () => {
-  state.modeIndex = (state.modeIndex + 1) % MODE_ORDER.length;
-  elMode.value = state.modeIndex;
+  const list = currentPatternList();
+  const idx = (currentPatternIndex() + 1) % list.length;
+  setPatternIndex(idx);
+  elMode.value = idx;
   onTheoryChange();
 });
 
@@ -171,10 +264,17 @@ function startPlayback() {
 function stepForward() {
   state.seqIndex++;
   if (state.seqIndex >= state.sequence.length) {
-    state.modeIndex = (state.modeIndex + 1) % MODE_ORDER.length;
-    recomputeTheory(); // rebuilds sequence for the new mode and resets seqIndex to 0
-    elMode.value = state.modeIndex;
-    updateStatusHeading();
+    if (state.loopPattern) {
+      // "Loop" — replay the same mode/scale from note 0 instead of advancing.
+      state.seqIndex = 0;
+    } else {
+      const list = currentPatternList();
+      const idx = (currentPatternIndex() + 1) % list.length;
+      setPatternIndex(idx);
+      recomputeTheory(); // rebuilds sequence for the new pattern and resets seqIndex to 0
+      elMode.value = idx;
+      updateStatusHeading();
+    }
   }
   if (state.sequence.length === 0) {
     stopPlayback();
@@ -211,7 +311,7 @@ function restartSequencer() {
 // ── Init ─────────────────────────────────────────────────────────────────
 function init() {
   populateKeySelect();
-  populateModeSelect();
+  populatePatternSelect();
   populateTuningSelect();
   elStrings.value = state.strings;
   elMaterial.value = state.material;

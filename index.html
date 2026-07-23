@@ -50,8 +50,31 @@
         <select id="control-key"></select>
       </div>
       <div class="control-row">
-        <label for="control-mode">Mode</label>
+        <label>Type</label>
+        <div class="toggle-group" id="control-pattern-type">
+          <button type="button" class="toggle-btn active" data-type="modes">Modes</button>
+          <button type="button" class="toggle-btn" data-type="scales">Scales</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <label for="control-mode" id="control-mode-label">Mode</label>
         <select id="control-mode"></select>
+      </div>
+      <div class="control-row control-row-buttons">
+        <button type="button" class="btn-secondary btn-small" id="btn-prev-mode">&larr; Mode</button>
+        <button type="button" class="btn-secondary btn-small" id="btn-next-mode">Mode &rarr;</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <h3>Range</h3>
+      <div class="control-row">
+        <label>Octaves</label>
+        <div class="toggle-group" id="control-octave-range">
+          <button type="button" class="toggle-btn active" data-octaves="0">Full</button>
+          <button type="button" class="toggle-btn" data-octaves="1">1 Oct</button>
+          <button type="button" class="toggle-btn" data-octaves="2">2 Oct</button>
+        </div>
       </div>
       <div class="control-row">
         <label>Steps</label>
@@ -59,10 +82,6 @@
           <button type="button" class="toggle-btn active" data-step="1">1 fret</button>
           <button type="button" class="toggle-btn" data-step="4">4 frets</button>
         </div>
-      </div>
-      <div class="control-row control-row-buttons">
-        <button type="button" class="btn-secondary btn-small" id="btn-prev-mode">&larr; Mode</button>
-        <button type="button" class="btn-secondary btn-small" id="btn-next-mode">Mode &rarr;</button>
       </div>
     </div>
 
@@ -72,6 +91,20 @@
         <button type="button" class="btn-secondary btn-small" id="btn-prev-note">&larr; Note</button>
         <button type="button" class="btn-primary btn-small" id="btn-play-pause">Play</button>
         <button type="button" class="btn-secondary btn-small" id="btn-next-note">Note &rarr;</button>
+      </div>
+      <div class="control-row">
+        <label>At End</label>
+        <div class="toggle-group" id="control-loop-mode">
+          <button type="button" class="toggle-btn active" data-loop="continue">Continue</button>
+          <button type="button" class="toggle-btn" data-loop="loop">Loop</button>
+        </div>
+      </div>
+      <div class="control-row">
+        <label>Drone</label>
+        <div class="toggle-group" id="control-drone">
+          <button type="button" class="toggle-btn active" data-drone="off">Off</button>
+          <button type="button" class="toggle-btn" data-drone="on">On</button>
+        </div>
       </div>
       <div class="control-row">
         <label for="control-speed">Speed</label>

@@ -1,5 +1,6 @@
 let audioCtx = null;
 let activeVoice = null; // { osc, gain } — only one note ever rings at a time
+let droneVoices = null; // { oscs, masterGain } — sustained root/3rd/5th pad, independent of activeVoice
 
 function getAudioContext() {
   if (!audioCtx) {
@@ -58,4 +59,72 @@ function playNote(midi, durationMs) {
   osc.onended = () => {
     if (activeVoice && activeVoice.osc === osc) activeVoice = null;
   };
+}
+
+// A sustained root/3rd/5th chord that rings continuously underneath the practiced
+// notes, so a player can hear their mode/scale against its tonal center rather than
+// in isolation. Runs on its own oscillators/gain, entirely independent of the
+// single-voice activeVoice used by playNote, so the two layer without interrupting
+// each other.
+function startDrone(midiNotes) {
+  const ctx = getAudioContext();
+  stopDrone();
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 1400;
+
+  const masterGain = ctx.createGain();
+  const now = ctx.currentTime;
+  masterGain.gain.setValueAtTime(0, now);
+  masterGain.gain.linearRampToValueAtTime(0.28, now + 0.8); // slow pad-like fade-in
+
+  const oscs = midiNotes.map(midi => {
+    const osc = ctx.createOscillator();
+    // Triangle, not sine: a pure sine at these low bass-register pitches (~80-150Hz)
+    // has no harmonic overtones, so it's barely audible on speakers that roll off below
+    // ~150Hz — triangle's odd harmonics give small/laptop speakers something to reproduce.
+    osc.type = 'triangle';
+    osc.frequency.value = midiToFrequency(midi);
+    osc.connect(filter);
+    osc.start(now);
+    return osc;
+  });
+
+  filter.connect(masterGain);
+  masterGain.connect(ctx.destination);
+
+  droneVoices = { oscs, masterGain };
+}
+
+// Re-tunes the already-ringing drone (key/mode/scale changed) without a restart click —
+// each oscillator glides to its new pitch.
+function updateDrone(midiNotes) {
+  if (!droneVoices) return;
+  if (droneVoices.oscs.length !== midiNotes.length) {
+    startDrone(midiNotes);
+    return;
+  }
+  const now = audioCtx.currentTime;
+  droneVoices.oscs.forEach((osc, i) => {
+    osc.frequency.setTargetAtTime(midiToFrequency(midiNotes[i]), now, 0.05);
+  });
+}
+
+function stopDrone() {
+  if (!droneVoices || !audioCtx) {
+    droneVoices = null;
+    return;
+  }
+  const { oscs, masterGain } = droneVoices;
+  const now = audioCtx.currentTime;
+  masterGain.gain.cancelScheduledValues(now);
+  masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+  masterGain.gain.linearRampToValueAtTime(0, now + 0.3);
+  oscs.forEach(osc => osc.stop(now + 0.35));
+  droneVoices = null;
+}
+
+function isDroneOn() {
+  return !!droneVoices;
 }
